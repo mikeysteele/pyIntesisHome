@@ -551,7 +551,11 @@ class IntesisHome(IntesisBase):
                             else None
                         ),
                         "widgets": device["widgets"],
-                        "model": device["modelId"],
+                        "model": (
+                            str(device["modelId"])
+                            if device.get("modelId") is not None
+                            else None
+                        ),
                     }
                 )
                 _LOGGER.debug(repr(self._devices))

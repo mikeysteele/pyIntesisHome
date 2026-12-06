@@ -1256,3 +1256,93 @@ async def test_set_zone_status_rejects_spill_zone(cloud_controller):
         with pytest.raises(ValueError):
             await cloud_controller.set_zone_status(MOCK_DEVICE_ID, 2, "on")
         set_value.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_cloud_model_coerced_to_str(cloud_controller):
+    """Cloud modelId is stored and returned as a string, or None when absent."""
+    model = cloud_controller.get_model(MOCK_DEVICE_ID)
+    assert isinstance(model, str)
+    assert model == "550"
+    assert cloud_controller.get_devices()[str(MOCK_DEVICE_ID)]["model"] == "550"
+
+    cloud_controller._apply_config(
+        {
+            "inst": [
+                {
+                    "devices": [
+                        {
+                            "id": MOCK_DEVICE_ID,
+                            "name": "NoModel",
+                            "modelId": None,
+                            "widgets": [],
+                        }
+                    ]
+                }
+            ]
+        }
+    )
+    assert cloud_controller.get_model(MOCK_DEVICE_ID) is None
+
+    cloud_controller._apply_config(
+        {
+            "inst": [
+                {
+                    "devices": [
+                        {
+                            "id": MOCK_DEVICE_ID,
+                            "name": "MissingModel",
+                            "widgets": [],
+                        }
+                    ]
+                }
+            ]
+        }
+    )
+    assert cloud_controller.get_model(MOCK_DEVICE_ID) is None
+
+
+@pytest.mark.asyncio
+async def test_local_model_coerced_to_str():
+    """Local deviceModel is stored and returned as a string, or None when absent."""
+    async with aiohttp.ClientSession() as session:
+        controller = IntesisHomeLocal(
+            MOCK_HOST,
+            MOCK_USER,
+            MOCK_PASS,
+            websession=session,
+        )
+
+        def _fake_get_info(info):
+            controller._info = info
+            return info
+
+        with (
+            patch.object(controller, "_authenticate", AsyncMock()),
+            patch.object(controller, "get_datapoints", AsyncMock()),
+            patch.object(controller, "_update_device_state"),
+        ):
+            with patch.object(
+                controller,
+                "get_info",
+                AsyncMock(
+                    side_effect=lambda: _fake_get_info(
+                        {"sn": "LOCAL1", "ownSSID": "LocalAC", "deviceModel": 137}
+                    )
+                ),
+            ):
+                await controller.poll_status()
+            assert isinstance(controller.get_model("LOCAL1"), str)
+            assert controller.get_model("LOCAL1") == "137"
+
+            with patch.object(
+                controller,
+                "get_info",
+                AsyncMock(
+                    side_effect=lambda: _fake_get_info(
+                        {"sn": "LOCAL1", "ownSSID": "LocalAC", "deviceModel": None}
+                    )
+                ),
+            ):
+                await controller.poll_status()
+            assert controller.get_model("LOCAL1") is None

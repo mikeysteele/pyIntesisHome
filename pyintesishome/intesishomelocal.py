@@ -405,7 +405,11 @@ class IntesisHomeLocal(IntesisBase):
                     else None
                 ),
                 "widgets": [],
-                "model": info.get("deviceModel"),
+                "model": (
+                    str(info.get("deviceModel"))
+                    if info.get("deviceModel") is not None
+                    else None
+                ),
                 "fw_version": info.get("wlanFwVersion"),
             }
 
